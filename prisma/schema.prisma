@@ -1,0 +1,105 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+  // Generate into custom location because this repo has multiple prisma schemas
+  output   = "./client"
+}
+
+generator pothos {
+  provider     = "prisma-pothos-types"
+  // Match client output location from above
+  clientOutput = "./client"
+  output       = "./generated.d.ts"
+}
+
+model Person {
+  id          Int       @id @default(autoincrement())
+  externalId  String    @unique
+  name        String
+  type        Int // 1-微信，2-企业微信
+  avatar      String
+  gender      Int // 0-未定义，1-男性，2-女性
+  addWay      Int // 添加方式 https://developer.work.weixin.qq.com/document/path/92114#%E6%9D%A5%E6%BA%90%E5%AE%9A%E4%B9%89
+  userId      String // 关联的企业微信用户ID
+  remark      String
+  description String
+  time        DateTime // 添加时间
+  tags        Tag[]     @relation("PersonTags")
+  messages    Message[] @relation("MessagePerson")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  status      Int       @default(1) // 1-正常，0-已删除
+}
+
+model Group {
+  id        Int           @id @default(autoincrement())
+  chatId    String        @unique
+  name      String // 群名称
+  owner     String // 群主ID
+  time      DateTime // 创建时间
+  tags      Tag[]         @relation("GroupTags")
+  messages  Message[]     @relation("MessageGroup")
+  members   GroupMember[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  status    Int           @default(1) // 1-正常，0-已删除
+}
+
+model GroupPerson {
+  id      Int           @id @default(autoincrement())
+  userId  String        @unique
+  name    String
+  members GroupMember[]
+}
+
+model GroupMember {
+  type Int
+
+  group   Group @relation(fields: [groupId], references: [id])
+  groupId Int
+
+  userId String
+
+  person   GroupPerson? @relation(fields: [personId], references: [id])
+  personId Int?
+
+  joinTime      DateTime
+  joinScene     Int
+  groupNickname String
+
+  @@id([groupId, userId])
+}
+
+model Robot {
+  id                     Int      @id @default(autoincrement())
+  model                  String
+  token                  String   @unique
+  welcomeMessage         String?
+  realUserSensitiveWords String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  userId                 String   @unique
+}
+
+model Tag {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  isGroup   Boolean  @default(false)
+  persons   Person[] @relation("PersonTags")
+  groups    Group[]  @relation("GroupTags")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  createdBy String
+  persons   Person[] @relation("MessagePerson")
+  groups    Group[]  @relation("MessageGroup")
+}
